@@ -58,19 +58,28 @@ jobs:
         with:
           java-version: ${{ matrix.java }}
           distribution: temurin
-      - name: Cache Maven dependencies
-        uses: actions/cache@v5
+      - name: Restore Maven dependencies
+        id: maven_cache
+        uses: actions/cache/restore@v5
         with:
           path: ~/.m2/repository
-          key: ci-maven-${{ runner.os }}-${{ runner.arch }}-${{ matrix.suite }}-jdk${{ matrix.java }}-scala${{ matrix.scala }}-${{ hashFiles('**/pom.xml') }}
+          key: ci-maven-${{ runner.os }}-${{ runner.arch }}-jdk${{ matrix.java }}-${{ hashFiles('**/pom.xml') }}
           restore-keys: |
-            ci-maven-${{ runner.os }}-${{ runner.arch }}-${{ matrix.suite }}-jdk${{ matrix.java }}-scala${{ matrix.scala }}-
+            ci-maven-${{ runner.os }}-${{ runner.arch }}-jdk${{ matrix.java }}-
       - name: Build dependencies and run tests
         env:
           CI_SUITE: ${{ matrix.suite }}
           CI_SCALA: ${{ matrix.scala }}
           CI_JAVA: ${{ matrix.java }}
         run: bash tools/ci/run-java-tests.sh "$CI_SUITE" "$CI_SCALA" "$CI_JAVA"
+      # Only master saves, from one suite per JDK (core: 8 and 11, spark4: 17), because caches
+      # written by pull requests are not readable by other pull requests.
+      - name: Save Maven dependencies
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/master' && steps.maven_cache.outputs.cache-hit != 'true' && (matrix.suite == 'core' || matrix.suite == 'spark4') }}
+        uses: actions/cache/save@v5
+        with:
+          path: ~/.m2/repository
+          key: ci-maven-${{ runner.os }}-${{ runner.arch }}-jdk${{ matrix.java }}-${{ hashFiles('**/pom.xml') }}
       - name: Test released table interoperability
         if: matrix.suite == 'core' && matrix.java == 8
         run: bash tools/compatibility/run-table-compatibility.sh
