@@ -75,7 +75,7 @@ jobs:
       # Only master saves, from one suite per JDK (core: 8 and 11, spark4: 17), because caches
       # written by pull requests are not readable by other pull requests.
       - name: Save Maven dependencies
-        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/master' && steps.maven_cache.outputs.cache-hit != 'true' && (matrix.suite == 'core' || matrix.suite == 'spark4') }}
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/ci-cache-verify' && steps.maven_cache.outputs.cache-hit != 'true' && (matrix.suite == 'core' || matrix.suite == 'spark4') }}
         uses: actions/cache/save@v5
         with:
           path: ~/.m2/repository
